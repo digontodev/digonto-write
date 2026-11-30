@@ -257,8 +257,8 @@ class WriteWindow(QMainWindow):
         self.a_just = A("Justify", lambda: self.align(Qt.AlignJustify), "Ctrl+J", "justify", checkable=True)
         self.a_bullets = A("Bulleted list", lambda: self.toggle_list(QTextListFormat.ListDisc), "Ctrl+Shift+8", "bullets", checkable=True)
         self.a_numbers = A("Numbered list", lambda: self.toggle_list(QTextListFormat.ListDecimal), "Ctrl+Shift+7", "numbers", checkable=True)
-        self.a_indent = A("Increase indent", lambda: self.change_indent(1), "Ctrl+]", "indent")
-        self.a_outdent = A("Decrease indent", lambda: self.change_indent(-1), "Ctrl+[", "outdent")
+        self.a_indent = A("Increase indent", lambda: self.change_indent(1), "Ctrl+M", "indent")
+        self.a_outdent = A("Decrease indent", lambda: self.change_indent(-1), "Ctrl+Shift+M", "outdent")
         self.a_color = A("Text color", self.pick_color, None, "textcolor")
         self.a_hilite = A("Highlight", self.pick_highlight, None, "highlight")
         self.a_clear = A("Clear formatting", self.clear_format, "Ctrl+Space", "clear")
@@ -283,6 +283,20 @@ class WriteWindow(QMainWindow):
         self.a_spell.setChecked(True)
         self.a_nextspell = A("Go to next misspelled word", self.next_misspelling, "F7")
         self.a_wc = A("Word count...", self.word_count)
+        # Word keyboard shortcuts
+        self.a_h1 = A("Heading 1", lambda: self.apply_style("Heading 1"), "Ctrl+Alt+1")
+        self.a_h2 = A("Heading 2", lambda: self.apply_style("Heading 2"), "Ctrl+Alt+2")
+        self.a_h3 = A("Heading 3", lambda: self.apply_style("Heading 3"), "Ctrl+Alt+3")
+        self.a_normal = A("Normal style", lambda: self.apply_style("Normal"), "Ctrl+Shift+N")
+        self.a_ls1 = A("Single line spacing", lambda: self.line_spacing(1.0), "Ctrl+1")
+        self.a_ls15 = A("1.5 line spacing", lambda: self.line_spacing(1.5), "Ctrl+5")
+        self.a_ls2 = A("Double line spacing", lambda: self.line_spacing(2.0), "Ctrl+2")
+        self.a_cycle = A("Change case (cycle)", self.cycle_case, "Shift+F3")
+        self.a_up1 = A("Font 1 point bigger", lambda: self.step_point(1), "Ctrl+]")
+        self.a_down1 = A("Font 1 point smaller", lambda: self.step_point(-1), "Ctrl+[")
+        self.a_fontdlg = A("Font...", self.font_dialog, "Ctrl+D")
+        self.a_saveas12 = A("Save as...", self.file_save_as, "F12")
+        self.a_toc = A("Table of contents", self.insert_toc, None, "navpane")
 
     def build_menu(self):
         mb = self.menuBar()
@@ -295,13 +309,18 @@ class WriteWindow(QMainWindow):
         for a in (self.a_nav, self.a_marks, self.a_spell, self.a_nextspell, None, self.a_fit, self.a_100, self.a_in, self.a_out):
             m.addAction(a) if a else m.addSeparator()
         m = mb.addMenu("Insert")
-        for a in (self.a_image, self.a_table, self.a_link, self.a_break, self.a_hr, self.a_date):
+        for a in (self.a_image, self.a_table, self.a_link, self.a_break, self.a_hr, self.a_date, self.a_toc):
             m.addAction(a)
         m = mb.addMenu("Format")
         for a in (self.a_bold, self.a_italic, self.a_under, self.a_strike, self.a_sub, self.a_sup, None, self.a_left, self.a_center, self.a_right, self.a_just, None,
                   self.a_bullets, self.a_numbers, self.a_indent, self.a_outdent, None, self.a_grow, self.a_shrink, self.a_copyfmt, self.a_pastefmt, None, self.a_clear):
             m.addAction(a) if a else m.addSeparator()
+        stm = m.addMenu("Styles")
+        for a in (self.a_normal, self.a_h1, self.a_h2, self.a_h3):
+            stm.addAction(a)
+        m.addAction(self.a_fontdlg)
         cm = m.addMenu("Change case")
+        cm.addAction(self.a_cycle)
         for t, fn in (("UPPERCASE", str.upper), ("lowercase", str.lower), ("Title Case", str.title), ("Sentence case", lambda x: x[:1].upper() + x[1:].lower())):
             cm.addAction(t, lambda fn=fn: self.change_case(fn))
         sp = m.addMenu("Line spacing")
@@ -660,6 +679,83 @@ class WriteWindow(QMainWindow):
                 c.setPosition(a)
                 c.setPosition(z, QTextCursor.KeepAnchor)
                 c.insertText(fn(c.selectedText()), f)
+        cur.endEditBlock()
+
+    def cycle_case(self):
+        """Shift+F3 like Word: lowercase -> UPPERCASE -> Title Case -> lowercase"""
+        cur = self.editor.textCursor()
+        if not cur.hasSelection():
+            cur.select(QTextCursor.WordUnderCursor)
+            self.editor.setTextCursor(cur)
+        t = cur.selectedText()
+        if not t:
+            return
+        if t == t.lower():
+            fn = str.upper
+        elif t == t.upper():
+            fn = str.title
+        else:
+            fn = str.lower
+        a, z = cur.anchor(), cur.position()
+        self.change_case(fn)
+        c = self.editor.textCursor()
+        c.setPosition(a)
+        c.setPosition(z, QTextCursor.KeepAnchor)
+        self.editor.setTextCursor(c)
+
+    def step_point(self, d):
+        """Ctrl+] / Ctrl+[ like Word: the font one point bigger / smaller"""
+        size = self.editor.currentCharFormat().fontPointSize() or 11
+        v = max(1.0, min(400.0, size + d))
+        self.merge_char(lambda f: f.setFontPointSize(v))
+
+    def font_dialog(self):
+        from PySide6.QtWidgets import QFontDialog
+        f = self.editor.currentCharFormat().font()
+        ok, font = QFontDialog.getFont(f, self, "Font")
+        if isinstance(ok, QFont):                    # PySide returns (font, ok) or (ok, font) depending on version
+            ok, font = font, ok
+        if ok:
+            self.merge_char(lambda cf: cf.setFont(font))
+
+    def insert_toc(self):
+        """Insert > Table of contents: the headings of the document, indented by level"""
+        items = []
+        b = self.editor.document().begin()
+        while b.isValid():
+            lvl = b.blockFormat().headingLevel()
+            if lvl and b.text().strip():
+                items.append((lvl, b.text().strip()))
+            b = b.next()
+        if not items:
+            QMessageBox.information(self, APP_NAME, "There are no headings yet.\n\nGive titles a heading style first (Ctrl+Alt+1, 2 or 3).")
+            return
+        cur = self.editor.textCursor()
+        cur.beginEditBlock()
+        cur.insertBlock()
+        self.editor.setTextCursor(cur)
+        self.apply_style("Normal")
+        cur = self.editor.textCursor()
+        tf = QTextCharFormat()
+        tf.setFontWeight(QFont.Bold)
+        tf.setFontPointSize(16)
+        tf.setForeground(QColor("#8A2150"))
+        cur.insertText("Contents", tf)            # not a heading itself, so it is not listed in the contents
+        for lvl, text in items:
+            cur.insertBlock()
+            self.editor.setTextCursor(cur)
+            self.apply_style("Normal")
+            cur = self.editor.textCursor()
+            bf = cur.blockFormat()
+            bf.setLeftMargin(18 * (lvl - 1))
+            bf.setBottomMargin(2)
+            cur.setBlockFormat(bf)
+            cf = QTextCharFormat()
+            cf.setFontWeight(QFont.Bold if lvl == 1 else QFont.Normal)
+            cur.insertText(text, cf)
+        cur.insertBlock()
+        self.editor.setTextCursor(cur)
+        self.apply_style("Normal")
         cur.endEditBlock()
 
     def toggle_marks(self):
