@@ -18,7 +18,7 @@ class Editor(QTextEdit):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setAcceptRichText(True)
         self.setTabChangesFocus(False)
-        self.setStyleSheet("QTextEdit{background:white; color:#1B1040; selection-background-color:#D3BBE6; selection-color:#1B1040;}")
+        self.setStyleSheet("/*dg-keep*/ QTextEdit{background:white; color:#1B1040; selection-background-color:#D3BBE6; selection-color:#1B1040;}")
         self.viewport().setCursor(Qt.IBeamCursor)
 
     def paintEvent(self, e):
@@ -131,7 +131,7 @@ class PageView(QGraphicsView):
         self.editor = Editor(owner)
         self.paper = Paper(owner, self.editor)
         self.proxy = self.scene_.addWidget(self.paper)
-        self.setBackgroundBrush(QColor("#E2DCE7"))
+        self.setBackgroundBrush(QColor("#2A2440"))       # the desk around the paper (dark Digonto look)
         self.setFrameShape(QGraphicsView.NoFrame)
         self.setRenderHint(QPainter.TextAntialiasing, True)
         self.setAlignment(Qt.AlignHCenter | Qt.AlignTop)

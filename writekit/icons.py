@@ -2,7 +2,7 @@
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 
-INK = QColor("#342C3B")
+INK = QColor("#F3EAF7")      # light icons on the dark Digonto look
 GREEN = QColor("#C2395C")
 _cache = {}
 

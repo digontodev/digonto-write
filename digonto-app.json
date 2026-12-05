@@ -1,12 +1,13 @@
 {
   "slug": "digonto-write",
   "name": "Digonto Write",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "comment": "Word processor: DOCX, ODT, HTML, Markdown, PDF",
   "entry": "digonto_write.py",
   "files": [
     "digonto_write.py",
     "digonto_ui.py",
+    "digonto_frame.py",
     "digonto_office.py",
     "writekit",
     "assets",
