@@ -63,6 +63,8 @@ class WriteWindow(QMainWindow):
         self.page = K.Page()
         self.path = None
         self.meta = {"title": "", "author": ""}
+        self.docs = []           # the open documents (tabs): {doc, page, path, meta}
+        self.cur_i = -1
         self.find_dlg = None
         self._sync = False
         self.speller = Speller("en")
@@ -91,6 +93,7 @@ class WriteWindow(QMainWindow):
         wl.setSpacing(0)
         wl.addWidget(self.tb2)       # row 2: the font tools. Row 1 (paragraph + insert tools) sits in the top tool bar
         self.build_toolbars()
+        wl.addWidget(self.build_doc_tabs())   # the document tabs: under the font tools, right above the page
         self.body = QHBoxLayout()   # OUTLINE on the left, below the tool rows (prototype); then the page
         self.body.setContentsMargins(0, 0, 0, 0)
         self.body.setSpacing(0)
@@ -172,21 +175,129 @@ class WriteWindow(QMainWindow):
     def on_start(self):
         return hasattr(self, "stack") and self.stack.currentWidget() is self.start
 
+    def _in_use(self):
+        if self.on_start() or self.cur_i < 0 or self.docs[self.cur_i]["doc"] is None:
+            return False
+        d = self.editor.document()
+        return bool(self.path or d.isModified() or d.toPlainText().strip())
+
     def start_new(self):
+        if self._in_use():
+            self._new_slot()
         self.page = K.Page()
         self.path = None
+        self.meta = {"title": "", "author": ""}
         self.new_document()
         self.view.apply_page()
         self.show_editor()
 
     def close_document(self):
+        """close the document in the current tab"""
         if not self.maybe_save():
-            return
+            return False
+        if len(self.docs) > 1:
+            i = self.cur_i
+            self._drop_slot(i, i - 1 if i > 0 else 1)
+            return True
         self.path = None
         self.page = K.Page()
         self.new_document()
         self.view.apply_page()
         self.show_start()
+        return True
+
+    # ------------------------------------------------------------------ document tabs (like Digonto PDF)
+    def build_doc_tabs(self):
+        from PySide6.QtWidgets import QTabBar
+        self.dtabs_row = QWidget()
+        h = QHBoxLayout(self.dtabs_row)
+        h.setContentsMargins(10, 0, 10, 0)
+        h.setSpacing(0)
+        self.dtabs = QTabBar()
+        self.dtabs.setObjectName("dgDocs")
+        self.dtabs.setMovable(False)
+        self.dtabs.setExpanding(False)
+        self.dtabs.setDrawBase(False)
+        self.dtabs.setUsesScrollButtons(True)
+        self.dtabs.setStyleSheet("QTabBar#dgDocs::tab { margin-top: 8px; margin-right: 4px; padding: 1px 2px 1px 12px;"
+                                 " min-width: 60px; max-width: 220px; }")
+        h.addWidget(self.dtabs, 0, Qt.AlignBottom)
+        if self._dgf is not None:
+            self._dgf.snug_tabs(self.dtabs)
+            self._plus = self._dgf.new_tab_button(self.file_new, "New document in a new tab (Ctrl+N)")
+            h.addWidget(self._plus, 0, Qt.AlignBottom)
+        h.addStretch(1)
+        self.dtabs.currentChanged.connect(self._tab_chosen)
+        self.dtabs_row.hide()
+        for k in range(len(self.docs)):          # documents made before the tabs existed
+            self._add_tab_for(k)
+        return self.dtabs_row
+
+    def _tab_text(self, d):
+        name = os.path.basename(d["path"]) if d.get("path") else "Untitled"
+        doc = d.get("doc")
+        return ("* " if doc is not None and doc.isModified() else "") + name
+
+    def _new_slot(self):
+        self._store()
+        self.docs.append({"doc": None, "page": K.Page(), "path": None, "meta": {"title": "", "author": ""}})
+        if not hasattr(self, "dtabs"):          # the very first document, before the window is built
+            self.cur_i = len(self.docs) - 1
+            return
+        self._add_tab_for(len(self.docs) - 1)
+
+    def _add_tab_for(self, idx):
+        self.dtabs.blockSignals(True)
+        i = self.dtabs.addTab("Untitled")
+        self.dtabs.setCurrentIndex(i)
+        self.dtabs.blockSignals(False)
+        self.cur_i = i
+        if self._dgf is not None:
+            from PySide6.QtWidgets import QTabBar
+            d = self.docs[i]
+            self.dtabs.setTabButton(i, QTabBar.RightSide, self._dgf.CornerClose(lambda _=False, d=d: self._close_tab(d)))
+        self.dtabs_row.setVisible(len(self.docs) > 1)
+
+    def _store(self):
+        if 0 <= self.cur_i < len(self.docs):
+            self.docs[self.cur_i].update(page=self.page, path=self.path, meta=self.meta)
+
+    def _tab_chosen(self, i):
+        if i < 0 or i == self.cur_i or i >= len(self.docs):
+            return
+        self._store()
+        d = self.docs[i]
+        self.cur_i = i
+        self.page, self.path, self.meta = d["page"], d["path"], d["meta"]
+        if d["doc"] is not None:
+            self.editor.setDocument(d["doc"])
+        self.view.apply_page()
+        self.update_stats()
+        self.refresh_nav()
+        self.update_title()
+        self.spell_timer.start(300)
+        self.editor.setFocus()
+
+    def _drop_slot(self, i, go_to):
+        d = self.docs.pop(i)
+        self.dtabs.blockSignals(True)
+        self.dtabs.removeTab(i)
+        self.dtabs.blockSignals(False)
+        self.cur_i = -1
+        go_to = max(0, min(go_to if go_to < i else go_to - 1, len(self.docs) - 1))
+        self.dtabs.setCurrentIndex(go_to)
+        self._tab_chosen(go_to)
+        if d.get("doc") is not None and d["doc"] is not self.editor.document():
+            d["doc"].deleteLater()
+        self.dtabs_row.setVisible(len(self.docs) > 1)
+
+    def _close_tab(self, d):
+        if d not in self.docs:
+            return
+        i = self.docs.index(d)
+        if i != self.cur_i:
+            self.dtabs.setCurrentIndex(i)
+        self.close_document()
 
     def initial_zoom(self):
         self.view.set_zoom(1.0 if self.view.viewport().width() > self.page.paper_px()[0] + 60 else (self.view.viewport().width() - 40) / self.page.paper_px()[0])
@@ -206,13 +317,18 @@ class WriteWindow(QMainWindow):
         doc.setModified(False)
 
     def set_doc(self, doc, first=False):
-        old = self.editor.document() if not first or True else None
+        if self.cur_i < 0:
+            self._new_slot()
+        self.docs[self.cur_i]["doc"] = doc
         self.editor.setDocument(doc)
-        doc.setParent(self.editor)
-        lay = doc.documentLayout()
-        lay.documentSizeChanged.connect(lambda s: (self.view.relayout(), self.update_stats()))
-        doc.contentsChanged.connect(self.on_changed)
-        doc.modificationChanged.connect(lambda m: self.update_title())
+        doc.setParent(self)                 # the window keeps every tab's document (the editor would delete them)
+        if not doc.property("dg_hooked"):
+            doc.setProperty("dg_hooked", True)
+            lay = doc.documentLayout()
+            lay.documentSizeChanged.connect(lambda s, d=doc: (self.view.relayout(), self.update_stats())
+                                            if self.editor.document() is d else None)
+            doc.contentsChanged.connect(lambda d=doc: self.on_changed() if self.editor.document() is d else None)
+            doc.modificationChanged.connect(lambda m: self.update_title())
         if not first:
             self.view.apply_page()
             self.update_stats()
@@ -1039,6 +1155,10 @@ class WriteWindow(QMainWindow):
         fr = getattr(self, "_dg_frame", None)
         if fr is not None:
             fr.set_subtitle(mod + name)
+        if 0 <= self.cur_i < len(self.docs) and hasattr(self, "dtabs") and self.cur_i < self.dtabs.count():
+            self._store()
+            self.dtabs.setTabText(self.cur_i, self._tab_text(self.docs[self.cur_i]))
+            self.dtabs.setTabToolTip(self.cur_i, self.path or "not saved yet")
 
     def update_stats(self):
         doc = self.editor.document()
@@ -1693,19 +1813,23 @@ class WriteWindow(QMainWindow):
         return True
 
     def file_new(self):
-        if not self.on_start() and not self.maybe_save():
-            return
-        self.start_new()
+        self.start_new()                 # a new tab (the open documents stay open)
 
     def file_open(self):
-        if not self.on_start() and not self.maybe_save():
-            return
         d = office.OpenDialog(self, SLUG, OPEN_FILTER)
         if d.exec() == QDialog.Accepted and d.path:
             self.open_path(d.path)
 
     def open_path(self, path):
         ext = os.path.splitext(path)[1].lower()
+        for i, d in enumerate(self.docs):              # already open: show its tab
+            if d.get("path") and os.path.abspath(d["path"]) == os.path.abspath(path) and i != self.cur_i:
+                self.dtabs.setCurrentIndex(i)
+                self.show_editor()
+                return
+        prev_i = self.cur_i
+        if self._in_use():
+            self._new_slot()
         try:
             if ext == ".docx":
                 doc, page = docx.read_docx(path)
@@ -1736,8 +1860,11 @@ class WriteWindow(QMainWindow):
             doc.setDefaultFont(K.body_font(11))
         except Exception as e:  # noqa
             QMessageBox.warning(self, APP_NAME, f"This file could not be opened.\n\n{e}")
+            if self.cur_i != prev_i and self.docs[self.cur_i]["doc"] is None:
+                self._drop_slot(self.cur_i, prev_i)
             return
         self.path = path if ext in (".docx", ".ddoc", ".odt", ".html", ".htm", ".md", ".markdown", ".txt") else None
+        self.meta = {"title": "", "author": ""}
         self.set_doc(doc)
         doc.setModified(False)
         self.view.apply_page()
@@ -1927,11 +2054,15 @@ class WriteWindow(QMainWindow):
                           "PDF, print and DOCX.<br>Spell check: English only.")
 
     def closeEvent(self, e):
-        if self.maybe_save():
-            e.accept()
-            ui.force_exit_soon()
-        else:
-            e.ignore()
+        for i in range(len(self.docs)):
+            d = self.docs[i]
+            if d.get("doc") is not None and d["doc"].isModified():
+                self.dtabs.setCurrentIndex(i)
+                if not self.maybe_save():
+                    e.ignore()
+                    return
+        e.accept()
+        ui.force_exit_soon()
 
 
 def main():
@@ -1949,6 +2080,11 @@ def main():
     _extra = []
 
     def _new_window(p):
+        if p:                               # a file from the desktop: a new tab in the open window (like PDF)
+            w.open_path(p)
+            w.raise_()
+            w.activateWindow()
+            return w
         x = WriteWindow(p)
         x.show()
         _extra.append(x)

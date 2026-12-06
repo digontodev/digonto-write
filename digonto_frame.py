@@ -140,18 +140,18 @@ def _os_id():
 
 
 def menu_place(menus_elsewhere=False):
-    """where the program's menus go:
-    'native'  macOS menu bar - and Linux desktops with a global menu (Qt exports the menus there by itself);
-    'topbar'  Digonto OS, for programs whose every command is also in the window (gear menu): the top bar's
-              standard menus are enough there;
-    'frame'   inside our title bar (Ubuntu, Debian, Windows, and Digonto OS while its top bar cannot show a
-              program's own menus)"""
+    """where the program's menus go (chosen by itself, per system):
+    'native'  macOS: the menu bar at the top of the screen;
+    'topbar'  Linux (Digonto OS and any desktop with a global menu): first tried in the top bar; if the desktop
+              cannot take them (no D-Bus app-menu registrar, e.g. Wayland) they go to our title bar;
+    'frame'   inside our title bar, right after the app name (Windows, Ubuntu, Debian ...).
+    DIGONTO_MENUS=native|topbar|frame forces one. menus_elsewhere is kept for old callers and not used."""
     forced = os.environ.get("DIGONTO_MENUS", "")
     if forced in ("native", "topbar", "frame"):
         return forced
     if MAC:
         return "native"
-    if menus_elsewhere and sys.platform.startswith("linux") and _os_id() == "digonto" and _is_gnome():
+    if sys.platform.startswith("linux"):
         return "topbar"
     return "frame"
 
@@ -292,7 +292,7 @@ QTabBar {{ background: transparent; }}
 QTabBar::tab {{ background: transparent; color: {MUTED}; padding: 6px 12px; margin-right: 4px;
                border: 1px solid rgba(255,255,255,0.20); border-bottom: 0;
                border-top-left-radius: 8px; border-top-right-radius: 8px; }}
-QTabBar::tab:selected {{ background: {SOLID}; color: {TEXT}; border-color: rgba(255,255,255,0.26); }}
+QTabBar::tab:selected {{ background: #000000; color: {TEXT}; border-color: rgba(255,255,255,0.26); }}
 QTabBar::tab:hover:!selected {{ background: rgba(255,255,255,0.05); }}
 QTabBar::tab:bottom {{ border: 1px solid rgba(255,255,255,0.20); border-top: 0; border-radius: 0;
                border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }}
@@ -454,6 +454,21 @@ def tool_button(icon, tip, text=""):
     else:
         b.setFixedHeight(32)
     return b
+
+
+def bottom_tabs(bar):
+    """tabs that hang below their page (Sheets): the same outline as the + below them (open on top, rounded below)"""
+    from PySide6.QtWidgets import QTabBar
+    bar.setShape(QTabBar.RoundedSouth)
+    bar.setDrawBase(False)
+    bar.setStyleSheet(
+        "/*dg-keep*/ QTabBar::tab, QTabBar::tab:bottom { background: transparent; color: #C9B6DA; padding: 0 16px;"
+        " margin-right: 4px; min-height: 30px; max-height: 30px; border: 1px solid rgba(255,255,255,0.20); border-top: 0;"
+        " border-top-left-radius: 0; border-top-right-radius: 0;"
+        " border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }"
+        " QTabBar::tab:selected { background: #000000; color: #FFD08A; font-weight: 600; border-color: rgba(255,255,255,0.26); }"
+        " QTabBar::tab:hover:!selected { background: rgba(255,255,255,0.05); }")
+    snug_tabs(bar)
 
 
 def new_tab_button(callback=None, tip="New tab", bottom=False):
@@ -816,24 +831,22 @@ class Frame(QObject):
             src.setNativeMenuBar(True)
             self._mb = src
             return
-        if self._place == "frame" and sys.platform.startswith("linux") and not os.environ.get("DIGONTO_MENUS"):
-            src.setNativeMenuBar(True)              # a desktop with a global menu (D-Bus app menu) takes them
+        if self._place == "topbar":
+            src.setNativeMenuBar(True)              # the top bar (D-Bus app menu) takes them if it can
             if src.isNativeMenuBar():
                 self._mb = src
                 return
+            self._place = "frame"                   # no top bar for program menus here -> our title bar
         src.setNativeMenuBar(False)
         src.hide()
         src.setMaximumHeight(0)
-        if self._place == "frame":
-            mb = QMenuBar()
-            mb.setNativeMenuBar(False)
-            mb.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
-            mb.setFixedHeight(30)
-            self.titlebar.menu_slot.addWidget(mb, 0, Qt.AlignVCenter)
-            self._mirror = _MenuMirror(src, mb)
-            self._mb = mb
-        else:
-            self._mb = src           # Digonto OS: the top bar shows the menus
+        mb = QMenuBar()
+        mb.setNativeMenuBar(False)
+        mb.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+        mb.setFixedHeight(30)
+        self.titlebar.menu_slot.addWidget(mb, 0, Qt.AlignVCenter)
+        self._mirror = _MenuMirror(src, mb)
+        self._mb = mb
 
     def set_subtitle(self, text):
         self.titlebar.sub.setText(text)
@@ -1572,6 +1585,35 @@ def _about_from_old(parent, title, text, icon=None):
     about_window(parent, name, version, text, icon)
 
 
+def _patch_panel_block(PB):
+    """the side panels (Audio, Images, Vector …): like the prototype's glass sections, small muted titles"""
+    if PB is None or getattr(PB, "_dg_patched", False):
+        return
+    PB._dg_patched = True
+    orig_init, orig_hr = PB.__init__, getattr(PB, "_hr", None)
+
+    def look(self):
+        self.setStyleSheet("/*dg-keep*/ #pblock{border:none; border-bottom:1px solid rgba(255,255,255,0.08);"
+                           " background:transparent;}")
+        self.head.setStyleSheet("/*dg-keep*/ #phead{background:transparent;}")
+        for lb in self.head.findChildren(QLabel):
+            lb.setText(lb.text().upper())
+            lb.setStyleSheet("/*dg-keep*/ color:#BBA6CF; font-size:11px; font-weight:700; letter-spacing:1px;"
+                             " background:transparent; padding-top:6px;")
+        self.arrow.setStyleSheet("/*dg-keep*/ QToolButton{color:#BBA6CF; font-size:14px; border:none; background:transparent;}"
+                                 " QToolButton:hover{color:#FFFFFF;}")
+
+    def init(self, *a, **k):
+        orig_init(self, *a, **k)
+        look(self)
+    PB.__init__ = init
+    if orig_hr is not None:
+        def hr(self, e):
+            orig_hr(self, e)
+            look(self)
+        PB._hr = hr
+
+
 def patch_ui(ns):
     """digonto_ui.py (any of its versions) -> the new look. ns = the globals() of digonto_ui"""
     from PySide6.QtWidgets import QApplication as _QA, QVBoxLayout as _V, QWidget as _W
@@ -1580,6 +1622,7 @@ def patch_ui(ns):
     ns["GREEN"] = "#FF8FA3"
     if "about_dialog" in ns:
         ns["about_dialog"] = _about_from_old          # the shared About window (400 x 600, horizon)
+    _patch_panel_block(ns.get("PanelBlock"))
     old_setup = ns.get("setup_app")
 
     def apply_dark(app):
