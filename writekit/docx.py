@@ -18,7 +18,30 @@ R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
 A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 PIC = "http://schemas.openxmlformats.org/drawingml/2006/picture"
-NSMAP = f'xmlns:w="{W}" xmlns:r="{R}" xmlns:wp="{WP}" xmlns:a="{A}" xmlns:pic="{PIC}"'
+NSMAP = (f'xmlns:w="{W}" xmlns:r="{R}" xmlns:wp="{WP}" xmlns:a="{A}" xmlns:pic="{PIC}"'
+         ' xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"')
+# order of the paragraph properties in Word's schema (Word is strict about it)
+PPR_ORDER = ["pStyle", "keepNext", "keepLines", "pageBreakBefore", "numPr", "pBdr", "shd", "spacing", "ind", "bidi", "jc"]
+
+
+def _ppr_sorted(items):
+    def key(t):
+        m = re.match(r"<w:(\w+)", t)
+        return PPR_ORDER.index(m.group(1)) if m and m.group(1) in PPR_ORDER else len(PPR_ORDER)
+    return sorted(items, key=key)
+
+
+def watermark_run(text):
+    """Word's own watermark: a VML text shape in the header (how Word itself saves Design > Watermark)"""
+    return ('<w:r><w:pict><v:shapetype id="_x0000_t136" coordsize="21600,21600" o:spt="136" adj="10800" '
+            'path="m@7,l@8,m@5,21600l@6,21600e"><v:path textpathok="t" o:connecttype="custom"/>'
+            '<v:textpath on="t" fitshape="t"/></v:shapetype>'
+            '<v:shape id="PowerPlusWaterMarkObject" o:spid="_x0000_s2049" type="#_x0000_t136" '
+            'style="position:absolute;margin-left:0;margin-top:0;width:468pt;height:117pt;rotation:315;z-index:-251654144;'
+            'mso-position-horizontal:center;mso-position-horizontal-relative:margin;mso-position-vertical:center;'
+            'mso-position-vertical-relative:margin" o:allowincell="f" fillcolor="silver" stroked="f">'
+            '<v:fill opacity=".5"/><v:textpath style="font-family:&quot;Calibri&quot;;font-size:1pt" '
+            f'string="{x(text)}"/></v:shape></w:pict></w:r>')
 
 
 def w(tag):
@@ -190,6 +213,12 @@ class Writer:
             ppr.append(f'<w:jc w:val="{jc}"/>')
         if bf.background().style() != Qt.NoBrush and style != "Code":
             ppr.append(f'<w:shd w:val="clear" w:color="auto" w:fill="{bf.background().color().name()[1:].upper()}"/>')
+        bc = bf.property(K.PROP_BORDER)
+        if bc:
+            c = QColor(str(bc)).name()[1:].upper()
+            ppr.append("<w:pBdr>" + "".join(f'<w:{sd} w:val="single" w:sz="6" w:space="4" w:color="{c}"/>'
+                                            for sd in ("top", "left", "bottom", "right")) + "</w:pBdr>")
+        ppr = _ppr_sorted(ppr)
         runs = []
         it = block.begin()
         link = None
@@ -338,9 +367,9 @@ class Writer:
         out.append("</w:numbering>")
         return "".join(out)
 
-    def hf_xml(self, kind, text):
+    def hf_xml(self, kind, text, watermark=""):
         parts = re.split(r"(\{page\}|\{pages\})", text)
-        runs = []
+        runs = [watermark_run(watermark)] if watermark else []
         for p in parts:
             if p == "{page}":
                 runs.append('<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>')
@@ -364,17 +393,27 @@ def write_docx(doc, path, page, meta=None):
     t, r, b, l = page.margins
     hf = ""
     parts_extra = []
-    if page.header_on and page.header:
+    wm = getattr(page, "watermark", "")
+    if (page.header_on and page.header) or wm:
         rid = wr.rel("http://schemas.openxmlformats.org/officeDocument/2006/relationships/header", "header1.xml")
         hf += f'<w:headerReference w:type="default" r:id="{rid}"/>'
-        parts_extra.append(("word/header1.xml", wr.hf_xml("header", page.header), "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"))
+        parts_extra.append(("word/header1.xml", wr.hf_xml("header", page.header if page.header_on else "", wm),
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"))
     if page.footer_on and page.footer:
         rid = wr.rel("http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer", "footer1.xml")
         hf += f'<w:footerReference w:type="default" r:id="{rid}"/>'
         parts_extra.append(("word/footer1.xml", wr.hf_xml("footer", page.footer), "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"))
     sect = (f'<w:sectPr>{hf}<w:pgSz w:w="{int(pw * 1440)}" w:h="{int(ph * 1440)}"' + (' w:orient="landscape"' if page.landscape else "") + "/>"
             f'<w:pgMar w:top="{int(t * 1440)}" w:right="{int(r * 1440)}" w:bottom="{int(b * 1440)}" w:left="{int(l * 1440)}" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>')
-    docxml = f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document {NSMAP}><w:body>{body}{sect}</w:body></w:document>'
+    pcol = getattr(page, "color", "")
+    bg = f'<w:background w:color="{QColor(pcol).name()[1:].upper()}"/>' if pcol else ""
+    docxml = f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document {NSMAP}>{bg}<w:body>{body}{sect}</w:body></w:document>'
+    # Word shows the page colour only with displayBackgroundShape in settings.xml
+    settings = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+                f'<w:settings xmlns:w="{W}">' + ("<w:displayBackgroundShape/>" if pcol else "") + "</w:settings>")
+    parts_extra.append(("word/settings.xml", settings,
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"))
+    wr.rel("http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings", "settings.xml")
     # lists must be known before numbering is written -> numbering_xml after body
     numbering = wr.numbering_xml()
     rels = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
@@ -511,6 +550,12 @@ class Reader:
                 fill = ch.get(w("fill"))
                 if fill and fill not in ("auto", "FFFFFF"):
                     d["bg"] = "#" + fill
+            elif t == "pBdr":
+                for sd in ch:
+                    c = sd.get(w("color"))
+                    if sd.get(w("val")) not in (None, "nil", "none"):
+                        d["border"] = "#" + c if c and c != "auto" else "#000000"
+                        break
             elif t == "bidi":
                 d["bidi"] = v not in ("0", "false")
             elif t == "outlineLvl":
@@ -630,6 +675,8 @@ class Reader:
             bf.setBackground(QColor(p["bg"]))
         if p.get("bidi"):
             bf.setLayoutDirection(Qt.RightToLeft)
+        if p.get("border"):
+            bf.setProperty(K.PROP_BORDER, p["border"])
         name = style_name
         if name in K.PRESETS:
             lvl = K.PRESETS[name]["level"]
@@ -655,6 +702,9 @@ class Reader:
     # ---- content
     def read(self):
         root = self.xml("word/document.xml")
+        bgel = root.find(w("background"))
+        if bgel is not None and bgel.get(w("color")) not in (None, "auto", "FFFFFF"):
+            self.page.color = "#" + bgel.get(w("color"))
         body = root.find(w("body"))
         self.read_section(body.find(w("sectPr")))
         cur = QTextCursor(self.doc)
@@ -689,7 +739,13 @@ class Reader:
                 if rel:
                     name = "word/" + rel[1]
                     if name in self.names:
-                        text = self.hf_text(self.xml(name))
+                        hroot = self.xml(name)
+                        if kind == "header":
+                            for el in hroot.iter("{urn:schemas-microsoft-com:vml}textpath"):
+                                if el.get("string"):
+                                    self.page.watermark = el.get("string")
+                                    break
+                        text = self.hf_text(hroot)
                         setattr(self.page, kind, text)
                         setattr(self.page, kind + "_on", bool(text))
 

@@ -18,7 +18,7 @@ class Editor(QTextEdit):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.setAcceptRichText(True)
         self.setTabChangesFocus(False)
-        self.setStyleSheet("/*dg-keep*/ QTextEdit{background:white; color:#1B1040; selection-background-color:#D3BBE6; selection-color:#1B1040;}")
+        self.setStyleSheet("/*dg-keep*/ QTextEdit{background:transparent; color:#1B1040; border:none; padding:0; border-radius:0; selection-background-color:#D3BBE6; selection-color:#1B1040;}")
         self.viewport().setCursor(Qt.IBeamCursor)
 
     def paintEvent(self, e):
@@ -26,6 +26,7 @@ class Editor(QTextEdit):
         pg = self.owner.page
         _, ch = pg.content_px()
         p = QPainter(self.viewport())
+        K.draw_borders(p, self.document())       # paragraph borders (Format > Borders and shading)
         pen = QPen(QColor("#C0B5C9"), 1, Qt.DashLine)
         p.setPen(pen)
         n = max(1, self.document().pageCount())
@@ -79,6 +80,16 @@ class Editor(QTextEdit):
             for a in acts:
                 menu.removeAction(a)
                 menu.insertAction(first, a)
+        img = owner.image_at(cur)
+        if img is not None:
+            menu.addSeparator()
+            pm = menu.addMenu("Picture")
+            pm.addAction("Size ...", lambda: owner.picture_size(img))
+            pm.addAction("Rotate right 90°", lambda: owner.picture_turn(img, 90))
+            pm.addAction("Rotate left 90°", lambda: owner.picture_turn(img, -90))
+            pm.addAction("Flip horizontal", lambda: owner.picture_turn(img, "h"))
+            pm.addAction("Flip vertical", lambda: owner.picture_turn(img, "v"))
+            pm.addAction("Original size", lambda: owner.picture_size(img, reset=True))
         menu.exec(e.globalPos())
 
     def insertFromMimeData(self, src):
@@ -106,9 +117,13 @@ class Paper(QWidget):
 
     def paintEvent(self, e):
         p = QPainter(self)
-        p.fillRect(self.rect(), QColor("white"))
         pg = self.owner.page
+        p.fillRect(self.rect(), QColor(pg.color or "white"))      # page colour
         t, r, b, l = [m * K.dpi() for m in pg.margins]
+        if pg.watermark:
+            _, ch = pg.content_px()
+            for i in range(max(1, self.editor.document().pageCount())):
+                K.draw_watermark(p, pg.watermark, self.width() / 2, t + i * ch + ch / 2, self.width() * 0.8)
         font = QFont(K.body_font(9))
         p.setFont(font)
         p.setPen(QColor("#83788C"))

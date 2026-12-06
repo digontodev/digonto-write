@@ -4,6 +4,7 @@ from PySide6.QtGui import QFont, QGuiApplication, QTextBlockFormat, QTextCharFor
 
 PROP_STYLE = QTextFormat.UserProperty + 1     # paragraph style name stored on the block
 PROP_HR = QTextFormat.UserProperty + 2
+PROP_BORDER = QTextFormat.UserProperty + 3   # paragraph border colour ("#RRGGBB"), drawn by Write, saved as w:pBdr
 
 BODY_FAMILIES = ["Calibri", "Carlito", "Arial", "Liberation Sans", "DejaVu Sans"]
 MONO_FAMILIES = ["Consolas", "DejaVu Sans Mono", "Liberation Mono", "Courier New", "monospace"]
@@ -54,6 +55,8 @@ class Page:
         self.footer = "Page {page} of {pages}"
         self.header_on = False
         self.footer_on = False
+        self.color = ""         # page colour "#RRGGBB" ("" = white)
+        self.watermark = ""     # watermark text ("" = none)
 
     def size_in(self):
         w, h = PAPERS.get(self.paper, PAPERS["A4"])
@@ -115,3 +118,39 @@ def char_family(f):
     except Exception:
         pass
     return ""
+
+
+def draw_watermark(p, text, cx, cy, width):
+    """the watermark: big, light, diagonal text centred on a page"""
+    from PySide6.QtCore import QRectF, Qt as _Qt
+    from PySide6.QtGui import QColor as _C, QFont as _F
+    if not text:
+        return
+    p.save()
+    p.translate(cx, cy)
+    p.rotate(-45)
+    f = _F(body_font(10))
+    f.setBold(True)
+    f.setPixelSize(max(20, int(width / max(4, len(text)) * 1.15)))
+    p.setFont(f)
+    p.setPen(_C(160, 160, 160, 90))
+    p.drawText(QRectF(-width, -width / 4, 2 * width, width / 2), _Qt.AlignCenter, text)
+    p.restore()
+
+
+def draw_borders(p, doc, y0=0.0, y1=1e12):
+    """paragraph borders (PROP_BORDER) between y0 and y1 (document coordinates)"""
+    from PySide6.QtGui import QColor as _C, QPen as _P
+    lay = doc.documentLayout()
+    b = doc.begin()
+    while b.isValid():
+        col = b.blockFormat().property(PROP_BORDER)
+        if col:
+            r = lay.blockBoundingRect(b)
+            if r.bottom() >= y0 and r.top() <= y1:
+                bf = b.blockFormat()
+                r = r.adjusted(bf.leftMargin() + 0.5, bf.topMargin() - 3, -bf.rightMargin() - 1, -bf.bottomMargin() + 3)
+                p.setPen(_P(_C(str(col)), 1))
+                p.setBrush(_C(0, 0, 0, 0))
+                p.drawRect(r)
+        b = b.next()
