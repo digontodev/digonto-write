@@ -431,7 +431,7 @@ class WriteWindow(QMainWindow):
         self.a_fontdlg = A("Font...", self.font_dialog, "Ctrl+D")
         self.a_saveas12 = A("Save as...", self.file_save_as, "F12")
         self.a_toc = A("Table of contents", self.insert_toc, None, "navpane")
-        self.a_painter = A("Format painter", self.toggle_painter, None, "paintformat", checkable=True)
+        self.a_painter = A("Format painter", lambda: self.toggle_painter(self.a_painter.isChecked()), None, "paintformat", checkable=True)
         self.a_symbol = A("Symbol ...", self.symbol_dialog)
         self.a_plain = A("Paste as plain text", self.paste_plain, "Ctrl+Alt+V")
         self.a_dropcap = A("Drop cap (big first letter)", self.drop_cap)
