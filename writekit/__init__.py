@@ -1,2 +1,2 @@
 """Word processor engine for Digonto Write (QTextDocument + own DOCX reader / writer)."""
-__version__ = "1.8.1"
+__version__ = "1.8.2"
