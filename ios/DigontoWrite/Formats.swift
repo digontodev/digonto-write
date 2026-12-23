@@ -175,9 +175,16 @@ enum Docx {
     }
 
     private static func table(_ t: XNode, _ rels: [String: String], _ f: [String: Data]) -> String {
-        "<table>" + t.all("tr").map { tr in
-            "<tr>" + tr.all("tc").map { tc in "<td>" + tc.all("p").map { runs($0, rels, f) }.joined(separator: "<br>") + "</td>" }.joined() + "</tr>"
-        }.joined() + "</table>"
+        var out = "<table>"
+        for tr in t.all("tr") {
+            out += "<tr>"
+            for tc in tr.all("tc") {
+                let cell: [String] = tc.all("p").map { runs($0, rels, f) }
+                out += "<td>" + cell.joined(separator: "<br>") + "</td>"
+            }
+            out += "</tr>"
+        }
+        return out + "</table>"
     }
 
     // ---------------------------------------------------------------- writing
