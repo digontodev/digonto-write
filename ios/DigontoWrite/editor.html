@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+  html, body { margin: 0; background: #ECE6F3; }
+  #page { background: #fff; margin: 12px; padding: 22px 20px 60px; min-height: calc(100vh - 106px); box-shadow: 0 1px 6px rgba(29,21,72,.15);
+          border-radius: 6px; outline: none; font: 16px/1.5 "Calibri", "Carlito", "Roboto", sans-serif; color: #1B1040; word-wrap: break-word; }
+  #page:empty:before { content: attr(data-hint); color: #8A7FA6; }
+  h1 { font-size: 1.7em; margin: .6em 0 .3em; } h2 { font-size: 1.4em; margin: .6em 0 .3em; } h3 { font-size: 1.2em; margin: .5em 0 .25em; }
+  p { margin: 0 0 .45em; } img { max-width: 100%; height: auto; }
+  table { border-collapse: collapse; width: 100%; margin: .4em 0; } td, th { border: 1px solid #BFBFBF; padding: 4px 6px; min-width: 2em; vertical-align: top; }
+  a { color: #1F6FD1; } blockquote { border-left: 3px solid #D0C4E1; margin: .4em 0; padding-left: 10px; color: #5A5280; }
+  @media print { html, body { background: #fff; } #page { box-shadow: none; margin: 0; padding: 0; min-height: 0; } }
+</style></head>
+<body><div id="page" contenteditable="true" data-hint="Start writing…"></div>
+<script>
+  const page = document.getElementById('page');
+  let dirty = false, timer = null;
+  document.execCommand('defaultParagraphSeparator', false, 'p');
+  function setHtml(h) { page.innerHTML = h || ''; dirty = false; if (!page.innerHTML.trim()) page.innerHTML = ''; }
+  function getHtml() { return page.innerHTML; }
+  function exec(cmd, val) { page.focus(); document.execCommand(cmd, false, val || null); changed(); state(); }
+  function block(tag) { exec('formatBlock', '<' + tag + '>'); }
+  function link(url) { if (url) exec('createLink', url); }
+  function image(src) { exec('insertHTML', '<img src="' + src + '">'); }
+  function table(r, c) {
+    let h = '<table>'; for (let i = 0; i < r; i++) { h += '<tr>'; for (let j = 0; j < c; j++) h += '<td><br></td>'; h += '</tr>'; } h += '</table><p><br></p>';
+    exec('insertHTML', h);
+  }
+  function words() { const t = page.innerText.trim(); return t ? t.split(/\s+/).length : 0; }
+  function changed() { dirty = true; clearTimeout(timer); timer = setTimeout(() => Dg.changed(), 400); }
+  function state() {
+    const q = c => { try { return document.queryCommandState(c); } catch (e) { return false; } };
+    let b = ''; try { b = document.queryCommandValue('formatBlock'); } catch (e) {}
+    Dg.state([q('bold'), q('italic'), q('underline'), q('strikeThrough'), q('insertUnorderedList'), q('insertOrderedList')].map(x => x ? 1 : 0).join('') + '|' + b);
+  }
+  page.addEventListener('input', changed);
+  document.addEventListener('selectionchange', state);
+  page.addEventListener('paste', e => {   // keep pasted text simple
+    const html = e.clipboardData.getData('text/html');
+    if (!html) return;
+    e.preventDefault();
+    const d = document.createElement('div'); d.innerHTML = html;
+    d.querySelectorAll('script,style,meta,link,title').forEach(n => n.remove());
+    d.querySelectorAll('*').forEach(n => { for (const a of [...n.attributes]) if (!['href', 'src', 'colspan', 'rowspan'].includes(a.name)) n.removeAttribute(a.name); });
+    document.execCommand('insertHTML', false, d.innerHTML);
+  });
+</script></body></html>
