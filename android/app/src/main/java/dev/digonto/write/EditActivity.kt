@@ -154,7 +154,7 @@ class EditActivity : AppCompatActivity() {
         b("⌫ style") { js("exec('removeFormat')") }
         return HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(Dg.NIGHT, Dg.PLUM, Dg.WINE))
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(Dg.NIGHT, Dg.PLUM, Dg.WINE_FIXED))
             addView(row)
         }
     }
