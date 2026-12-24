@@ -3,6 +3,8 @@
 
     <!-- Digonto Write has no internet permission at all: documents stay on the phone -->
     <application
+        android:enableOnBackInvokedCallback="false"
+        android:name=".DgApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
