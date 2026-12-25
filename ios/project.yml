@@ -26,7 +26,6 @@ targets:
       properties:
         UILaunchScreen:
           UIColorName: LaunchBackground
-          UIImageName: LaunchLogo
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.digonto.write
