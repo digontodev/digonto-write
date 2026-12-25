@@ -35,8 +35,11 @@ struct DigontoWriteApp: App {
     @State private var opened: Opened?
     var body: some Scene {
         WindowGroup {
-            HomeView(opened: $opened).tint(Dg.wine)
-                .onOpenURL { opened = Opened(url: $0) }
+            OpeningHost(title: "Digonto Write") {
+                HomeView(opened: $opened).tint(Dg.wine)
+                    .onOpenURL { opened = Opened(url: $0) }
+        
+            }
         }
     }
 }
