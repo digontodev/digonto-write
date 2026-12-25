@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """Digonto Write - word processor: DOCX, ODT, HTML, Markdown, PDF. PySide6 only."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import datetime
 import os
 import re
@@ -114,7 +120,7 @@ class WriteWindow(QMainWindow):
              self.tb1,
              ("export", "export", "Export PDF (Save as … is in the File menu)", self.export_pdf)],
             [("settings", "settings", "Settings and help", self.rail_settings)])
-        self.rail.button("export").setText("  Export PDF")
+        self.rail.button("export").setText(_t("  Export PDF"))
         body = QHBoxLayout()
         body.setSpacing(0)
         body.addWidget(self.rail)
@@ -136,18 +142,18 @@ class WriteWindow(QMainWindow):
     # ------------------------------------------------------------------ start screen
     def rail_export(self):
         m = QMenu(self)
-        m.addAction("Save as …", self.file_save_as)
-        m.addAction("Export PDF …", self.export_pdf)
+        m.addAction(_t("Save as …"), self.file_save_as)
+        m.addAction(_t("Export PDF …"), self.export_pdf)
         b = self.rail.button("export")
         m.exec(b.mapToGlobal(b.rect().topRight()))
 
     def rail_settings(self):
         m = QMenu(self)
-        m.addAction("Page setup …", self.a_setup.trigger)
-        m.addAction("Spelling", self.a_spell.trigger)
+        m.addAction(_t("Page setup …"), self.a_setup.trigger)
+        m.addAction(_t("Spelling"), self.a_spell.trigger)
         m.addSeparator()
-        m.addAction("Keyboard shortcuts", lambda: ui.show_all_shortcuts(self, APP_NAME))
-        m.addAction("About Digonto Write", self.about)
+        m.addAction(_t("Keyboard shortcuts"), lambda: ui.show_all_shortcuts(self, APP_NAME))
+        m.addAction(_t("About Digonto Write"), self.about)
         b = self.rail.button("settings")
         m.exec(b.mapToGlobal(b.rect().topRight()))
 
@@ -437,54 +443,54 @@ class WriteWindow(QMainWindow):
         self.a_dropcap = A("Drop cap (big first letter)", self.drop_cap)
         self.a_sort_az = A("Sort paragraphs A to Z", lambda: self.sort_paragraphs(False))
         self.a_sort_za = A("Sort paragraphs Z to A", lambda: self.sort_paragraphs(True))
-        self.a_painter.setToolTip("Format painter: copy the format here, then select the text to paint it on")
+        self.a_painter.setToolTip(_t("Format painter: copy the format here, then select the text to paint it on"))
 
     def build_menu(self):
         mb = self.menuBar()
         self.a_close = mk_action(self, "Close project", self.close_document, "Ctrl+W")
         ui.file_menu(self, extra=[self.a_new, self.a_open, self.a_save, self.a_saveas, self.a_pdf, self.a_setup, self.a_print, self.a_wc, self.a_props], before_exit=[self.a_close])
-        m = mb.addMenu("Edit")
+        m = mb.addMenu(_t("Edit"))
         for a in (self.a_undo, self.a_redo, None, self.a_cut, self.a_copy, self.a_paste, self.a_plain, self.a_all, None,
                   self.a_find, self.a_replace):
             m.addAction(a) if a else m.addSeparator()
-        m = mb.addMenu("View")
+        m = mb.addMenu(_t("View"))
         for a in (self.a_nav, self.a_marks, self.a_spell, self.a_nextspell, None, self.a_fit, self.a_100, self.a_in, self.a_out):
             m.addAction(a) if a else m.addSeparator()
-        m = mb.addMenu("Insert")
+        m = mb.addMenu(_t("Insert"))
         for a in (self.a_image, self.a_table, self.a_link, self.a_break, self.a_hr, self.a_date, self.a_toc, None,
                   self.a_symbol, self.a_dropcap):
             m.addAction(a) if a else m.addSeparator()
-        self.fill_page_numbers(m.addMenu("Page numbers"))
-        m = mb.addMenu("Format")
+        self.fill_page_numbers(m.addMenu(_t("Page numbers")))
+        m = mb.addMenu(_t("Format"))
         for a in (self.a_bold, self.a_italic, self.a_under, self.a_strike, self.a_sub, self.a_sup, None, self.a_left, self.a_center, self.a_right, self.a_just, None,
                   self.a_bullets, self.a_numbers, self.a_indent, self.a_outdent, None, self.a_grow, self.a_shrink, self.a_copyfmt, self.a_pastefmt, None, self.a_clear):
             m.addAction(a) if a else m.addSeparator()
-        stm = m.addMenu("Styles")
+        stm = m.addMenu(_t("Styles"))
         for a in (self.a_normal, self.a_h1, self.a_h2, self.a_h3):
             stm.addAction(a)
         m.addAction(self.a_fontdlg)
-        cm = m.addMenu("Change case")
+        cm = m.addMenu(_t("Change case"))
         cm.addAction(self.a_cycle)
         for t, fn in (("UPPERCASE", str.upper), ("lowercase", str.lower), ("Title Case", str.title), ("Sentence case", lambda x: x[:1].upper() + x[1:].lower())):
             cm.addAction(t, lambda fn=fn: self.change_case(fn))
-        sp = m.addMenu("Line spacing")
+        sp = m.addMenu(_t("Line spacing"))
         for v in (1.0, 1.15, 1.5, 2.0, 2.5, 3.0):
             sp.addAction(f"{v}", lambda v=v: self.line_spacing(v))
         m.addSeparator()
-        self.fill_list_styles(m.addMenu("Bullet and number styles"))
-        self.fill_borders(m.addMenu("Borders and shading"))
+        self.fill_list_styles(m.addMenu(_t("Bullet and number styles")))
+        self.fill_borders(m.addMenu(_t("Borders and shading")))
         m.addAction(self.a_sort_az)
         m.addAction(self.a_sort_za)
-        self.fill_layout(mb.addMenu("Layout"))
-        m = mb.addMenu("Table")
+        self.fill_layout(mb.addMenu(_t("Layout")))
+        m = mb.addMenu(_t("Table"))
         for t, fn in (("Insert row above", lambda: self.table_op("row_above")), ("Insert row below", lambda: self.table_op("row_below")),
                       ("Insert column left", lambda: self.table_op("col_left")), ("Insert column right", lambda: self.table_op("col_right")), (None, None),
                       ("Delete row", lambda: self.table_op("del_row")), ("Delete column", lambda: self.table_op("del_col")), ("Delete table", lambda: self.table_op("del_table")),
                       (None, None), ("Merge cells", lambda: self.table_op("merge")), ("Split cell", lambda: self.table_op("split")),
                       ("Toggle borders", lambda: self.table_op("borders")), ("Shade cell...", lambda: self.table_op("shade"))):
             m.addAction(t, fn) if t else m.addSeparator()
-        m = mb.addMenu("Help")
-        m.addAction("About", self.about)
+        m = mb.addMenu(_t("Help"))
+        m.addAction(_t("About"), self.about)
 
     def make_toolbar(self):
         tb = QToolBar()
@@ -578,20 +584,20 @@ class WriteWindow(QMainWindow):
         self.style_box = QComboBox()
         self.style_box.addItems(list(K.PRESETS))
         self.style_box.setMinimumWidth(120)
-        self.style_box.setToolTip("Style")
+        self.style_box.setToolTip(_t("Style"))
         self.style_box.activated.connect(lambda i: self.apply_style(self.style_box.itemText(i)))
         t2.addWidget(self.style_box)
         self.font_box = QFontComboBox()
         self.font_box.setMinimumWidth(150)
         self.font_box.setMaximumWidth(200)
-        self.font_box.setToolTip("Font")
+        self.font_box.setToolTip(_t("Font"))
         self.font_box.activated.connect(lambda i: self.merge_char(lambda f: f.setFontFamilies([self.font_box.currentFont().family()])))
         t2.addWidget(self.font_box)
         self.size_box = QComboBox()
         self.size_box.setEditable(True)
         self.size_box.addItems([str(s).rstrip("0").rstrip(".") if isinstance(s, float) else str(s) for s in SIZES])
         self.size_box.setMaximumWidth(70)
-        self.size_box.setToolTip("Font size")
+        self.size_box.setToolTip(_t("Font size"))
         self.size_box.activated.connect(lambda i: self.set_size(self.size_box.currentText()))
         self.size_box.lineEdit().returnPressed.connect(lambda: self.set_size(self.size_box.currentText()))
         t2.addWidget(self.size_box)
@@ -630,10 +636,10 @@ class WriteWindow(QMainWindow):
                       ("i. ii. iii.", L.ListLowerRoman), ("I. II. III.", L.ListUpperRoman)):
             m.addAction(t, lambda st=st: self.set_list_style(st))
         m.addSeparator()
-        m.addAction("Multi-level: 1. → a. → i.", lambda: self.set_list_style(L.ListDecimal, multi=True))
-        m.addAction("Multi-level: • → ○ → ▪", lambda: self.set_list_style(L.ListDisc, multi=True))
-        m.addAction("Next level (Tab)", lambda: self.change_indent(1))
-        m.addAction("Previous level (Shift+Tab)", lambda: self.change_indent(-1))
+        m.addAction(_t("Multi-level: 1. → a. → i."), lambda: self.set_list_style(L.ListDecimal, multi=True))
+        m.addAction(_t("Multi-level: • → ○ → ▪"), lambda: self.set_list_style(L.ListDisc, multi=True))
+        m.addAction(_t("Next level (Tab)"), lambda: self.change_indent(1))
+        m.addAction(_t("Previous level (Shift+Tab)"), lambda: self.change_indent(-1))
 
     def set_list_style(self, style, multi=False):
         """a list with this style (or change the style of the current list)"""
@@ -656,15 +662,15 @@ class WriteWindow(QMainWindow):
         return [L.ListDisc, L.ListCircle, L.ListSquare][(lvl - 1) % 3]
 
     def fill_borders(self, m):
-        m.addAction("Box border", lambda: self.para_border("#1B1040"))
-        m.addAction("Box border (colour) ...", lambda: self.para_border(None))
-        m.addAction("No border", lambda: self.para_border(""))
+        m.addAction(_t("Box border"), lambda: self.para_border("#1B1040"))
+        m.addAction(_t("Box border (colour) ..."), lambda: self.para_border(None))
+        m.addAction(_t("No border"), lambda: self.para_border(""))
         m.addSeparator()
         for name, col in (("Light grey", "#EEEEEE"), ("Light yellow", "#FFF4C2"), ("Light blue", "#DCEBFA"),
                           ("Light green", "#DDF2DF"), ("Light pink", "#FBE1E8")):
             m.addAction(f"Shading: {name}", lambda col=col: self.para_shading(col))
-        m.addAction("Shading: other colour ...", lambda: self.para_shading(None))
-        m.addAction("No shading", lambda: self.para_shading(""))
+        m.addAction(_t("Shading: other colour ..."), lambda: self.para_shading(None))
+        m.addAction(_t("No shading"), lambda: self.para_shading(""))
 
     def para_border(self, col):
         if col is None:
@@ -727,35 +733,35 @@ class WriteWindow(QMainWindow):
         cur.endEditBlock()
 
     def fill_layout(self, m):
-        o = m.addMenu("Orientation")
-        o.addAction("Portrait", lambda: self.set_page(landscape=False))
-        o.addAction("Landscape", lambda: self.set_page(landscape=True))
-        sz = m.addMenu("Size")
+        o = m.addMenu(_t("Orientation"))
+        o.addAction(_t("Portrait"), lambda: self.set_page(landscape=False))
+        o.addAction(_t("Landscape"), lambda: self.set_page(landscape=True))
+        sz = m.addMenu(_t("Size"))
         for name in K.PAPERS:
             sz.addAction(name, lambda name=name: self.set_page(paper=name))
-        mg = m.addMenu("Margins")
+        mg = m.addMenu(_t("Margins"))
         for t, v in (("Normal (2.54 cm)", [1.0, 1.0, 1.0, 1.0]), ("Narrow (1.27 cm)", [0.5, 0.5, 0.5, 0.5]),
                      ("Moderate", [1.0, 0.75, 1.0, 0.75]), ("Wide", [1.0, 2.0, 1.0, 2.0])):
             mg.addAction(t, lambda v=v: self.set_page(margins=list(v)))
-        mg.addAction("Custom ...", self.page_setup)
+        mg.addAction(_t("Custom ..."), self.page_setup)
         m.addSeparator()
-        pc = m.addMenu("Page colour")
+        pc = m.addMenu(_t("Page colour"))
         for t, c in (("White (none)", ""), ("Cream", "#FFF8E7"), ("Light grey", "#F2F2F2"), ("Light blue", "#EAF3FB"),
                      ("Light green", "#EEF7EE"), ("Light pink", "#FCEFF3")):
             pc.addAction(t, lambda c=c: self.set_page(color=c))
-        pc.addAction("Other colour ...", self.page_colour_pick)
-        wm = m.addMenu("Watermark")
+        pc.addAction(_t("Other colour ..."), self.page_colour_pick)
+        wm = m.addMenu(_t("Watermark"))
         for t in ("DRAFT", "CONFIDENTIAL", "COPY", "SAMPLE", "DO NOT COPY"):
             wm.addAction(t, lambda t=t: self.set_page(watermark=t))
-        wm.addAction("Own text ...", self.watermark_custom)
-        wm.addAction("Remove watermark", lambda: self.set_page(watermark=""))
-        self.fill_page_numbers(m.addMenu("Page numbers"))
+        wm.addAction(_t("Own text ..."), self.watermark_custom)
+        wm.addAction(_t("Remove watermark"), lambda: self.set_page(watermark=""))
+        self.fill_page_numbers(m.addMenu(_t("Page numbers")))
 
     def fill_page_numbers(self, m):
-        m.addAction("Bottom: Page 1 of 3", lambda: self.page_numbers("footer", "Page {page} of {pages}"))
-        m.addAction("Bottom: 1", lambda: self.page_numbers("footer", "{page}"))
-        m.addAction("Top: Page 1", lambda: self.page_numbers("header", "Page {page}"))
-        m.addAction("Remove page numbers", lambda: self.page_numbers(None, ""))
+        m.addAction(_t("Bottom: Page 1 of 3"), lambda: self.page_numbers("footer", "Page {page} of {pages}"))
+        m.addAction(_t("Bottom: 1"), lambda: self.page_numbers("footer", "{page}"))
+        m.addAction(_t("Top: Page 1"), lambda: self.page_numbers("header", "Page {page}"))
+        m.addAction(_t("Remove page numbers"), lambda: self.page_numbers(None, ""))
 
     def set_page(self, **kw):
         for k, v in kw.items():
@@ -772,7 +778,7 @@ class WriteWindow(QMainWindow):
             self.set_page(color=c.name())
 
     def watermark_custom(self):
-        t, ok = QInputDialog.getText(self, "Watermark", "Text:", text=self.page.watermark or "")
+        t, ok = QInputDialog.getText(self, _t("Watermark"), "Text:", text=self.page.watermark or "")
         if ok:
             self.set_page(watermark=t.strip())
 
@@ -801,7 +807,7 @@ class WriteWindow(QMainWindow):
                     ("Ellipsis …", "…"), ("Bullet •", "•")]
         from PySide6.QtWidgets import QGridLayout, QTabWidget
         d = QDialog(self)
-        d.setWindowTitle("Symbol")
+        d.setWindowTitle(_t("Symbol"))
         v = QVBoxLayout(d)
         tabs = QTabWidget()
         for name, chars in groups:
@@ -821,9 +827,9 @@ class WriteWindow(QMainWindow):
             b = QPushButton(t)
             b.clicked.connect(lambda _=False, ch=ch: (self.editor.textCursor().insertText(ch), self.editor.setFocus()))
             g.addWidget(b, i // 2, i % 2)
-        tabs.addTab(w, "Special characters")
+        tabs.addTab(w, _t("Special characters"))
         v.addWidget(tabs)
-        close = QPushButton("Close")
+        close = QPushButton(_t("Close"))
         close.clicked.connect(d.accept)
         v.addWidget(close, 0, Qt.AlignRight)
         d.exec()
@@ -899,7 +905,7 @@ class WriteWindow(QMainWindow):
             f.setHeight(nat_h)
         else:
             cur_w = fmt.width() or nat_w
-            pct, ok = QInputDialog.getInt(self, "Picture size", "Size in % of the original:",
+            pct, ok = QInputDialog.getInt(self, _t("Picture size"), "Size in % of the original:",
                                           int(round(cur_w / nat_w * 100)), 5, 500)
             if not ok:
                 return
@@ -1024,12 +1030,12 @@ class WriteWindow(QMainWindow):
         nv.setSpacing(6)
         nh = QHBoxLayout()
         nh.setContentsMargins(16, 0, 10, 0)
-        nt = QLabel("OUTLINE")
+        nt = QLabel(_t("OUTLINE"))
         nt.setObjectName("navTitle")
         nh.addWidget(nt, 1)
         nx = QToolButton()
         nx.setText("×")
-        nx.setToolTip("Hide the outline (Ctrl+F10)")
+        nx.setToolTip(_t("Hide the outline (Ctrl+F10)"))
         nx.setStyleSheet("/*dg-keep*/ QToolButton{border:none; color:#BBA6CF; font-size:16px; padding:0 4px;}"
                          " QToolButton:hover{color:#FFFFFF;}")
         nx.clicked.connect(lambda: self.set_nav(False))
@@ -1422,7 +1428,7 @@ class WriteWindow(QMainWindow):
         cur = self.editor.textCursor()
         sel = cur.selectedText()
         words = len(re.findall(r"\S+", t))
-        QMessageBox.information(self, "Word count", f"Pages: {max(1, doc.pageCount())}\nWords: {words}\nCharacters (with spaces): {len(t)}\n"
+        QMessageBox.information(self, _t("Word count"), f"Pages: {max(1, doc.pageCount())}\nWords: {words}\nCharacters (with spaces): {len(t)}\n"
                                 f"Characters (no spaces): {len(re.sub(r'\s', '', t))}\nParagraphs: {doc.blockCount()}"
                                 + (f"\n\nSelection: {len(re.findall(r'\S+', sel))} words" if sel else ""))
 
@@ -1521,7 +1527,7 @@ class WriteWindow(QMainWindow):
     def para_space(self, before):
         cur = self.editor.textCursor()
         bf = cur.blockFormat()
-        v, ok = QInputDialog.getDouble(self, "Paragraph spacing", "Points " + ("before" if before else "after") + " the paragraph:",
+        v, ok = QInputDialog.getDouble(self, _t("Paragraph spacing"), "Points " + ("before" if before else "after") + " the paragraph:",
                                        K.px_pt(bf.topMargin() if before else bf.bottomMargin()), 0, 200, 1)
         if not ok:
             return
@@ -1620,7 +1626,7 @@ class WriteWindow(QMainWindow):
         self.editor.textCursor().insertImage(f)
 
     def insert_image(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Insert picture", "", "Pictures (*.png *.jpg *.jpeg *.gif *.bmp *.webp *.svg);;All files (*)")
+        path, _ = QFileDialog.getOpenFileName(self, _t("Insert picture"), "", "Pictures (*.png *.jpg *.jpeg *.gif *.bmp *.webp *.svg);;All files (*)")
         if path:
             img = QImage(path)
             if img.isNull():
@@ -1630,19 +1636,19 @@ class WriteWindow(QMainWindow):
 
     def insert_table(self):
         d = QDialog(self)
-        d.setWindowTitle("Insert table")
+        d.setWindowTitle(_t("Insert table"))
         f = QFormLayout(d)
         r, c = QSpinBox(), QSpinBox()
         r.setRange(1, 100)
         c.setRange(1, 20)
         r.setValue(3)
         c.setValue(3)
-        bd = QCheckBox("Borders")
+        bd = QCheckBox(_t("Borders"))
         bd.setChecked(True)
         f.addRow("Rows", r)
         f.addRow("Columns", c)
         f.addRow(bd)
-        ok = ui.primary(QPushButton("Insert"))
+        ok = ui.primary(QPushButton(_t("Insert")))
         ok.clicked.connect(d.accept)
         f.addRow(ok)
         if d.exec() != QDialog.Accepted:
@@ -1732,7 +1738,7 @@ class WriteWindow(QMainWindow):
     def insert_link(self):
         cur = self.editor.textCursor()
         sel = cur.selectedText()
-        url, ok = QInputDialog.getText(self, "Link", "Address (https://...):", text=cur.charFormat().anchorHref() if cur.charFormat().isAnchor() else "https://")
+        url, ok = QInputDialog.getText(self, _t("Link"), "Address (https://...):", text=cur.charFormat().anchorHref() if cur.charFormat().isAnchor() else "https://")
         if not ok:
             return
         if not url.strip() or url.strip() == "https://":
@@ -1898,7 +1904,7 @@ class WriteWindow(QMainWindow):
         return self.write_to(self.path)
 
     def file_save_as(self):
-        path, flt = QFileDialog.getSaveFileName(self, "Save as", self.path or "Untitled.docx",
+        path, flt = QFileDialog.getSaveFileName(self, _t("Save as"), self.path or "Untitled.docx",
                                                 "Word document (*.docx);;Digonto document (*.ddoc);;OpenDocument text (*.odt);;Web page (*.html);;Markdown (*.md);;Text (*.txt);;PDF (*.pdf)")
         if not path:
             return False
@@ -2011,7 +2017,7 @@ class WriteWindow(QMainWindow):
 
     def export_pdf(self):
         base = os.path.splitext(self.path)[0] + ".pdf" if self.path else "Untitled.pdf"
-        path, _ = QFileDialog.getSaveFileName(self, "Export PDF", base, "PDF (*.pdf)")
+        path, _ = QFileDialog.getSaveFileName(self, _t("Export PDF"), base, "PDF (*.pdf)")
         if path:
             self.write_pdf(path if path.lower().endswith(".pdf") else path + ".pdf")
 
@@ -2040,10 +2046,10 @@ class WriteWindow(QMainWindow):
             self.update_title()
 
     def doc_props(self):
-        t, ok = QInputDialog.getText(self, "Document title", "Title:", text=self.meta.get("title", ""))
+        t, ok = QInputDialog.getText(self, _t("Document title"), "Title:", text=self.meta.get("title", ""))
         if ok:
             self.meta["title"] = t
-            a, ok2 = QInputDialog.getText(self, "Author", "Author:", text=self.meta.get("author", ""))
+            a, ok2 = QInputDialog.getText(self, _t("Author"), "Author:", text=self.meta.get("author", ""))
             if ok2:
                 self.meta["author"] = a
 

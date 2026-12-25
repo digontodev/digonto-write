@@ -1,4 +1,10 @@
 """Page view (paper sheet + editor + zoom), find/replace and page setup dialogs."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import math
 
 from PySide6.QtCore import QEvent, QRectF, QSizeF, Qt, Signal
@@ -66,14 +72,14 @@ class Editor(QTextEdit):
                 a.triggered.connect(lambda checked=False, sg=sg, st=start, ln=length: owner.replace_range(st, ln, sg))
                 acts.append(a)
             if not sugg:
-                a = menu.addAction("(no suggestions)")
+                a = menu.addAction(_t("(no suggestions)"))
                 a.setEnabled(False)
                 acts.append(a)
             acts.append(menu.addSeparator())
-            a = menu.addAction("Ignore")
+            a = menu.addAction(_t("Ignore"))
             a.triggered.connect(lambda: owner.spell_ignore(word, False))
             acts.append(a)
-            a = menu.addAction("Add to dictionary")
+            a = menu.addAction(_t("Add to dictionary"))
             a.triggered.connect(lambda: owner.spell_ignore(word, True))
             acts.append(a)
             acts.append(menu.addSeparator())
@@ -83,13 +89,13 @@ class Editor(QTextEdit):
         img = owner.image_at(cur)
         if img is not None:
             menu.addSeparator()
-            pm = menu.addMenu("Picture")
-            pm.addAction("Size ...", lambda: owner.picture_size(img))
-            pm.addAction("Rotate right 90°", lambda: owner.picture_turn(img, 90))
-            pm.addAction("Rotate left 90°", lambda: owner.picture_turn(img, -90))
-            pm.addAction("Flip horizontal", lambda: owner.picture_turn(img, "h"))
-            pm.addAction("Flip vertical", lambda: owner.picture_turn(img, "v"))
-            pm.addAction("Original size", lambda: owner.picture_size(img, reset=True))
+            pm = menu.addMenu(_t("Picture"))
+            pm.addAction(_t("Size ..."), lambda: owner.picture_size(img))
+            pm.addAction(_t("Rotate right 90°"), lambda: owner.picture_turn(img, 90))
+            pm.addAction(_t("Rotate left 90°"), lambda: owner.picture_turn(img, -90))
+            pm.addAction(_t("Flip horizontal"), lambda: owner.picture_turn(img, "h"))
+            pm.addAction(_t("Flip vertical"), lambda: owner.picture_turn(img, "v"))
+            pm.addAction(_t("Original size"), lambda: owner.picture_size(img, reset=True))
         menu.exec(e.globalPos())
 
     def insertFromMimeData(self, src):
@@ -206,17 +212,17 @@ class FindReplace(QDialog):
     def __init__(self, win, replace=False):
         super().__init__(win)
         self.win = win
-        self.setWindowTitle("Find and replace")
+        self.setWindowTitle(_t("Find and replace"))
         self.setWindowFlag(Qt.Tool, True)
         g = QGridLayout(self)
         self.find = QLineEdit()
         self.rep = QLineEdit()
-        g.addWidget(QLabel("Find"), 0, 0)
+        g.addWidget(QLabel(_t("Find")), 0, 0)
         g.addWidget(self.find, 0, 1, 1, 3)
-        g.addWidget(QLabel("Replace with"), 1, 0)
+        g.addWidget(QLabel(_t("Replace with")), 1, 0)
         g.addWidget(self.rep, 1, 1, 1, 3)
-        self.case = QCheckBox("Match case")
-        self.whole = QCheckBox("Whole words")
+        self.case = QCheckBox(_t("Match case"))
+        self.whole = QCheckBox(_t("Whole words"))
         g.addWidget(self.case, 2, 1)
         g.addWidget(self.whole, 2, 2)
         self.msg = QLabel("")
@@ -250,10 +256,10 @@ class FindReplace(QDialog):
         cur.movePosition(QTextCursor.Start if forward else QTextCursor.End)
         ed.setTextCursor(cur)
         if ed.find(t, self.flags(forward)):
-            self.msg.setText("Continued from the other end of the document.")
+            self.msg.setText(_t("Continued from the other end of the document."))
             self.win.view.ensure_cursor_visible()
             return True
-        self.msg.setText("Not found.")
+        self.msg.setText(_t("Not found."))
         return False
 
     def replace_one(self):
@@ -289,7 +295,7 @@ class FindReplace(QDialog):
 class PageSetup(QDialog):
     def __init__(self, win):
         super().__init__(win)
-        self.setWindowTitle("Page setup")
+        self.setWindowTitle(_t("Page setup"))
         pg = win.page
         f = QFormLayout(self)
         self.paper = QComboBox()
@@ -309,17 +315,17 @@ class PageSetup(QDialog):
             sp.setValue(v)
             self.m.append(sp)
             f.addRow(name + " margin", sp)
-        self.hon = QCheckBox("Show header")
+        self.hon = QCheckBox(_t("Show header"))
         self.hon.setChecked(pg.header_on)
         self.header = QLineEdit(pg.header)
-        self.fon = QCheckBox("Show footer")
+        self.fon = QCheckBox(_t("Show footer"))
         self.fon.setChecked(pg.footer_on)
         self.footer = QLineEdit(pg.footer)
         f.addRow(self.hon, self.header)
         f.addRow(self.fon, self.footer)
         f.addRow(QLabel("In header / footer, {page} and {pages} become page numbers."))
         row = QHBoxLayout()
-        ok, cancel = QPushButton("OK"), QPushButton("Cancel")
+        ok, cancel = QPushButton(_t("OK")), QPushButton(_t("Cancel"))
         ok.setDefault(True)
         ok.clicked.connect(self.accept)
         cancel.clicked.connect(self.reject)

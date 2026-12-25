@@ -1,4 +1,10 @@
 """Start screen (new / open on the left, recent files on the right) and the Open window with tabs - shared by Digonto Write and Digonto Sheets."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import json
 import os
 import time
@@ -115,10 +121,10 @@ class StartScreen(QWidget):
         rv = QVBoxLayout(right)
         rv.setContentsMargins(14, 12, 14, 10)
         top = QHBoxLayout()
-        rt = QLabel("Recent")
+        rt = QLabel(_t("Recent"))
         rt.setStyleSheet("font-size:15px; font-weight:700; color:#1B1040;")
         top.addWidget(rt, 1)
-        clr = QPushButton("Clear")
+        clr = QPushButton(_t("Clear"))
         clr.setFlat(True)
         clr.setStyleSheet("color:#65596E;")
         clr.clicked.connect(lambda: (clear_recent(slug), self.refresh()))
@@ -131,7 +137,7 @@ class StartScreen(QWidget):
         self.lst.itemActivated.connect(lambda it: self.open_recent.emit(it.data(Qt.UserRole)))
         self.lst.itemClicked.connect(lambda it: self.open_recent.emit(it.data(Qt.UserRole)))
         rv.addWidget(self.lst, 1)
-        self.empty = QLabel("Files you open or save will show here.")
+        self.empty = QLabel(_t("Files you open or save will show here."))
         self.empty.setWordWrap(True)
         self.empty.setStyleSheet("color:#65596E; font-size:12px;")
         rv.addWidget(self.empty)
@@ -172,7 +178,7 @@ class OpenDialog(QDialog):
         self.fd.setDirectory(self.cfg.value("open_dir", os.path.expanduser("~")))
         self.fd.fileSelected.connect(self.picked)
         self.fd.rejected.connect(self.reject)
-        self.tabs.addTab(self.fd, "This computer")
+        self.tabs.addTab(self.fd, _t("This computer"))
         # --- Recent
         self.recent = QListWidget()
         for r in recent_files(slug, 100):
@@ -183,24 +189,24 @@ class OpenDialog(QDialog):
             self.recent.addItem("(nothing opened yet)")
             self.recent.item(0).setFlags(Qt.NoItemFlags)
         self.recent.itemActivated.connect(lambda it: it.data(Qt.UserRole) and self.picked(it.data(Qt.UserRole)))
-        self.tabs.addTab(self.recent, "Recent")
+        self.tabs.addTab(self.recent, _t("Recent"))
         # --- Shortcuts
         sc = QWidget()
         sv = QVBoxLayout(sc)
-        sv.addWidget(QLabel("Folders you use often. Double-click one to look inside it. They also appear in the side bar of \"This computer\"."))
+        sv.addWidget(QLabel(_t("Folders you use often. Double-click one to look inside it. They also appear in the side bar of \"This computer\".")))
         self.sc_list = QListWidget()
         sv.addWidget(self.sc_list, 1)
         row = QHBoxLayout()
-        add = QPushButton("Add folder ...")
+        add = QPushButton(_t("Add folder ..."))
         add.clicked.connect(self.add_shortcut)
-        rem = QPushButton("Remove")
+        rem = QPushButton(_t("Remove"))
         rem.clicked.connect(self.remove_shortcut)
         row.addWidget(add)
         row.addWidget(rem)
         row.addStretch(1)
         sv.addLayout(row)
         self.sc_list.itemActivated.connect(self.go_shortcut)
-        self.tabs.addTab(sc, "Shortcuts")
+        self.tabs.addTab(sc, _t("Shortcuts"))
         self.fill_shortcuts()
 
     def defaults(self):
@@ -233,7 +239,7 @@ class OpenDialog(QDialog):
         self.fd.setSidebarUrls([QUrl.fromLocalFile(p) for _, p in self.defaults()] + [QUrl.fromLocalFile(p) for p in self.user_shortcuts()])
 
     def add_shortcut(self):
-        d = QFileDialog.getExistingDirectory(self, "Add a folder shortcut", os.path.expanduser("~"))
+        d = QFileDialog.getExistingDirectory(self, _t("Add a folder shortcut"), os.path.expanduser("~"))
         if d:
             lst = self.user_shortcuts()
             if d not in lst:
