@@ -48,7 +48,7 @@ class MainActivity : AppCompatActivity() {
                 body.addView(TextView(this).apply {
                     text = name; textSize = 15f; setTextColor(Dg.INK); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
                     setPadding(dp(16), dp(14), dp(16), dp(14))
-                    background = GradientDrawable().apply { cornerRadius = dpf(14f); setColor(Color.WHITE); setStroke(dp(1), Dg.LINE) }
+                    background = GradientDrawable().apply { cornerRadius = dpf(14f); setColor(Dg.CARD); setStroke(dp(1), Dg.LINE) }
                     setOnClickListener { edit(uri, false) }
                     setOnLongClickListener { Doc.forget(this@MainActivity, uri); draw(); true }
                 }, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
