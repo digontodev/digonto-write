@@ -60,7 +60,7 @@ class EditActivity : AppCompatActivity() {
         u ?: return@registerForActivityResult
         lifecycleScope.launch {
             val src = withContext(Dispatchers.IO) { runCatching { imageData(u) }.getOrNull() }
-            if (src == null) Toast.makeText(this@EditActivity, "Could not read the picture", Toast.LENGTH_LONG).show()
+            if (src == null) Toast.makeText(this@EditActivity, tr("Could not read the picture"), Toast.LENGTH_LONG).show()
             else js("image(${JSONArray().put(src).toString().drop(1).dropLast(1)})")
         }
     }
@@ -69,9 +69,9 @@ class EditActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Dg.PAPER) }
-        val bar = header("Untitled", null) { leave() }
+        val bar = header(tr("Untitled"), null) { leave() }
         title = ((bar.getChildAt(1) as LinearLayout).getChildAt(0) as TextView)
-        headerAction(bar, "Save") { save() }
+        headerAction(bar, tr("Save")) { save() }
         headerAction(bar, "⋯") { more() }
         root.addView(bar)
         web = WebView(this).apply {
@@ -97,9 +97,9 @@ class EditActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 val r = withContext(Dispatchers.IO) { runCatching { Doc.read(this@EditActivity, u, name) } }
                 r.onSuccess { setHtml(it); Doc.remember(this@EditActivity, u, name) }
-                 .onFailure { AlertDialog.Builder(this@EditActivity).setTitle("Cannot open").setMessage(it.message).setPositiveButton("OK") { _, _ -> finish() }.show() }
+                 .onFailure { AlertDialog.Builder(this@EditActivity).setTitle(tr("Cannot open")).setMessage(it.message).setPositiveButton(tr("OK")) { _, _ -> finish() }.show() }
             }
-        } else { title.text = "New document"; uri = null }
+        } else { title.text = tr("New document"); uri = null }
     }
 
     private fun setHtml(h: String) {
@@ -162,20 +162,20 @@ class EditActivity : AppCompatActivity() {
     private fun colour() {
         val names = arrayOf("Black", "Red", "Orange", "Green", "Blue", "Purple", "Grey")
         val hex = arrayOf("#000000", "#C0392B", "#E0662A", "#1E9E7A", "#1F6FD1", "#7B3FE4", "#808080")
-        AlertDialog.Builder(this).setTitle("Text colour").setItems(names) { _, w -> js("exec('foreColor','${hex[w]}')") }.show()
+        AlertDialog.Builder(this).setTitle(tr("Text colour")).setItems(names) { _, w -> js("exec('foreColor','${hex[w]}')") }.show()
     }
 
     private fun link() {
         val f = field("https://")
-        AlertDialog.Builder(this).setTitle("Link (select the text first)").setView(FrameLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(f) })
-            .setPositiveButton("Add") { _, _ -> js("link(${JSONArray().put(f.text.toString().trim()).toString().drop(1).dropLast(1)})") }
-            .setNegativeButton("Cancel", null).show()
+        AlertDialog.Builder(this).setTitle(tr("Link (select the text first)")).setView(FrameLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(f) })
+            .setPositiveButton(tr("Add")) { _, _ -> js("link(${JSONArray().put(f.text.toString().trim()).toString().drop(1).dropLast(1)})") }
+            .setNegativeButton(tr("Cancel"), null).show()
     }
 
     private fun tableDialog() {
         val sizes = arrayOf("2 × 2", "3 × 3", "4 × 3", "5 × 4")
         val rc = arrayOf(2 to 2, 3 to 3, 4 to 3, 5 to 4)
-        AlertDialog.Builder(this).setTitle("Table (rows × columns)").setItems(sizes) { _, w -> js("table(${rc[w].first},${rc[w].second})") }.show()
+        AlertDialog.Builder(this).setTitle(tr("Table (rows × columns)")).setItems(sizes) { _, w -> js("table(${rc[w].first},${rc[w].second})") }.show()
     }
 
     /** a picture as a data: URL, made smaller when it is big (phones take 12-50 MP photos) */
@@ -201,7 +201,7 @@ class EditActivity : AppCompatActivity() {
             val r = withContext(Dispatchers.IO) { runCatching { Doc.write(this@EditActivity, u, name, h) } }
             r.onSuccess {
                 dirty = false; title.text = name; Doc.remember(this@EditActivity, u, name)
-                Toast.makeText(this@EditActivity, "Saved", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@EditActivity, tr("Saved"), Toast.LENGTH_SHORT).show()
                 afterSave?.invoke(); afterSave = null
             }.onFailure {
                 Toast.makeText(this@EditActivity, "Could not save here (${it.message}) - choose where to save", Toast.LENGTH_LONG).show()
@@ -213,19 +213,19 @@ class EditActivity : AppCompatActivity() {
     private fun askSaveAs() {
         val labels = arrayOf("Word document (.docx)", "Digonto Write (.ddoc)", "Markdown (.md)", "Plain text (.txt)", "Web page (.html)")
         val exts = arrayOf("docx", "ddoc", "md", "txt", "html")
-        AlertDialog.Builder(this).setTitle("Save as").setItems(labels) { _, w ->
+        AlertDialog.Builder(this).setTitle(tr("Save as")).setItems(labels) { _, w ->
             saveAsFormat = exts[w]
             saveAs.launch(name.substringBeforeLast('.').ifEmpty { "Document" }.removePrefix("New document") .ifEmpty { "Document" } + "." + exts[w])
         }.setOnCancelListener { afterSave = null }.show()
     }
 
     private fun more() {
-        AlertDialog.Builder(this).setItems(arrayOf("Save as…", "Export PDF / print", "Share", "Word count")) { _, w ->
+        AlertDialog.Builder(this).setItems(arrayOf(tr("Save as…"), tr("Export PDF / print"), tr("Share"), tr("Word count"))) { _, w ->
             when (w) {
                 0 -> askSaveAs()
                 1 -> print()
                 2 -> share()
-                3 -> web.evaluateJavascript("words()") { v -> AlertDialog.Builder(this).setMessage("$v words").setPositiveButton("OK", null).show() }
+                3 -> web.evaluateJavascript("words()") { v -> AlertDialog.Builder(this).setMessage("$v words").setPositiveButton(tr("OK"), null).show() }
             }
         }.show()
     }
@@ -234,7 +234,7 @@ class EditActivity : AppCompatActivity() {
         val pm = getSystemService(PRINT_SERVICE) as PrintManager
         val job = name.substringBeforeLast('.')
         pm.print(job, web.createPrintDocumentAdapter(job), PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
-        Toast.makeText(this, "Choose \"Save as PDF\" as the printer to make a PDF", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, tr("Choose \"Save as PDF\" as the printer to make a PDF"), Toast.LENGTH_LONG).show()
     }
 
     private fun share() {
@@ -253,9 +253,9 @@ class EditActivity : AppCompatActivity() {
 
     private fun leave() {
         if (!dirty) { finish(); return }
-        AlertDialog.Builder(this).setTitle("Save changes?")
-            .setPositiveButton("Save") { _, _ -> afterSave = { finish() }; save() }
-            .setNegativeButton("Don't save") { _, _ -> finish() }
-            .setNeutralButton("Cancel", null).show()
+        AlertDialog.Builder(this).setTitle(tr("Save changes?"))
+            .setPositiveButton(tr("Save")) { _, _ -> afterSave = { finish() }; save() }
+            .setNegativeButton(tr("Don't save")) { _, _ -> finish() }
+            .setNeutralButton(tr("Cancel"), null).show()
     }
 }
