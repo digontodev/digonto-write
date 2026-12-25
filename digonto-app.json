@@ -1,7 +1,7 @@
 {
   "slug": "digonto-write",
   "name": "Digonto Write",
-  "version": "1.9.4",
+  "version": "1.9.5",
   "comment": "Word processor: DOCX, ODT, HTML, Markdown, PDF",
   "entry": "digonto_write.py",
   "files": [
@@ -12,7 +12,9 @@
     "writekit",
     "assets",
     "requirements.txt",
-    "README.txt"
+    "README.txt",
+    "digonto_i18n.py",
+    "i18n"
   ],
   "requirements": "requirements.txt",
   "check": "import PySide6.QtWidgets; import writekit.docx, writekit.common",
